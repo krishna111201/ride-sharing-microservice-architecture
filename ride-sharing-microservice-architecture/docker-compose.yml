@@ -1,0 +1,86 @@
+version: '3.9'
+
+services:
+  postgres-rider:
+    image: postgres:15
+    container_name: postgres-rider
+    environment:
+      POSTGRES_DB: riderdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+
+  postgres-driver:
+    image: postgres:15
+    container_name: postgres-driver
+    environment:
+      POSTGRES_DB: driverdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5434:5432"
+
+  postgres-trip:
+    image: postgres:15
+    container_name: postgres-trip
+    environment:
+      POSTGRES_DB: tripdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5435:5432"
+
+  rider-service:
+    build: ./rider-service
+    container_name: rider-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-rider:5432/riderdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+    depends_on:
+      - postgres-rider
+
+  driver-service:
+    build: ./driver-service
+    container_name: driver-service
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-driver:5432/driverdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+    depends_on:
+      - postgres-driver
+
+  trip-service:
+    build: ./trip-service
+    container_name: trip-service
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-trip:5432/tripdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      DRIVER_SERVICE_URL: http://driver-service:8082
+      RIDER_SERVICE_URL: http://rider-service:8081
+    depends_on:
+      - postgres-trip
+      - driver-service
+      - rider-service
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      RIDER_SERVICE_URL: http://rider-service:8081
+      DRIVER_SERVICE_URL: http://driver-service:8082
+      TRIP_SERVICE_URL: http://trip-service:8083
+    depends_on:
+      - rider-service
+      - driver-service
+      - trip-service
